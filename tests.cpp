@@ -5,6 +5,7 @@
 #include <sstream>
 #include <string_view>
 #include <vector>
+#include <algorithm>
 
 namespace {
 
@@ -15,6 +16,10 @@ void expect(bool condition, std::string_view name) {
         std::cerr << "FAIL: " << name << '\n';
         ++failures;
     }
+}
+
+bool contains(const std::vector<int>& ids, int id) {
+    return std::find(ids.begin(), ids.end(), id) != ids.end();
 }
 
 void test_small_job() {
@@ -68,10 +73,14 @@ void job_validation_tests() {
     std::ostringstream log;
     const auto plan = make_plan(jobs, 4444, {LogLevel::info, &log});
     expect(plan.invalid == std::vector<int>{15, 17, 20, 21}, "job validation tests: validation works correctly");
-    expect(plan.invalid[0] == 15, "job validation tests: job with < 1 page should be declined");
-    expect(plan.invalid[1] == 17, "job validation tests: job with > 100 pages should be declined");
-    expect(plan.invalid[2] == 20, "job validation tests: job with < 1 copies should be declined");
-    expect(plan.invalid[3] == 21, "job validation tests: job with > 50 copies should be declined");
+    expect(contains(plan.invalid, 15), "job validation tests: job with < 1 page should be declined");
+    expect(contains(plan.invalid, 17), "job validation tests: job with > 100 pages should be declined");
+    expect(contains(plan.invalid, 20), "job validation tests: job with < 1 copies should be declined");
+    expect(contains(plan.invalid, 21), "job validation tests: job with > 50 copies should be declined");
+    expect(!contains(plan.invalid, 14), "job validation tests: job with exactly 1 page should be fine");
+    expect(!contains(plan.invalid, 16), "job validation tests: job with exactly 100 pages should be fine");
+    expect(!contains(plan.invalid, 18), "job validation tests: job with exactly 1 copy should be fine");
+    expect(!contains(plan.invalid, 19), "job validation tests: job with exactly 50 copies should be fine");
 }
 
 
