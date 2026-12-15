@@ -43,7 +43,7 @@ void test_bad_job_and_exact_budget() {
 
 void test_max_everything() {
     const std::vector<Job> jobs{
-        {13, 100, 50, true, Priority::urgent}
+        {13, 100, 50, true, Priority::urgent},
     };
     std::ostringstream log;
     const auto plan = make_plan(jobs, 2500, {LogLevel::info, &log});
@@ -54,6 +54,27 @@ void test_max_everything() {
     expect(report.total_sheets == 2500, "report sheet total");
 }
 
+void job_validation_tests() {
+    const std::vector<Job> jobs{
+        {14, 1, 2, false, Priority::normal},
+        {15, 0, 2, false, Priority::normal},
+        {16, 100, 2, false, Priority::normal},
+        {17, 101, 2, false, Priority::normal},
+        {18, 2, 1, false, Priority::normal},
+        {19, 2, 50, false, Priority::normal},
+        {20, 2, 0, false, Priority::normal},
+        {21, 2, 51, false, Priority::normal},
+    }; 
+    std::ostringstream log;
+    const auto plan = make_plan(jobs, 4444, {LogLevel::info, &log});
+    expect(plan.invalid == std::vector<int>{15, 17, 20, 21}, "job validation tests: validation works correctly");
+    expect(plan.invalid[0] == 15, "job validation tests: job with < 1 page should be declined");
+    expect(plan.invalid[1] == 17, "job validation tests: job with > 100 pages should be declined");
+    expect(plan.invalid[2] == 20, "job validation tests: job with < 1 copies should be declined");
+    expect(plan.invalid[3] == 21, "job validation tests: job with > 50 copies should be declined");
+}
+
+
 }
 
 int main() {
@@ -61,6 +82,7 @@ int main() {
     test_bad_job_and_exact_budget();
     // Call your regression tests here and use expect() for their assertions.
     test_max_everything();
+    job_validation_tests();
     if (failures != 0) {
         std::cerr << failures << " check(s) failed\n";
         return 1;
