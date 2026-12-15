@@ -41,12 +41,26 @@ void test_bad_job_and_exact_budget() {
            "invalid-job diagnostic includes ID");
 }
 
+void test_max_everything() {
+    const std::vector<Job> jobs{
+        {13, 100, 50, true, Priority::urgent}
+    };
+    std::ostringstream log;
+    const auto plan = make_plan(jobs, 2500, {LogLevel::info, &log});
+    expect(plan.scheduled.size() == 1, "exact budget fits");
+    expect(plan.remaining_sheets == 0, "no sheets left");
+    const auto report = summarize(plan, 1'000'000);
+    expect(report.total_cost_micros == 2'500'000'000, "report cost total");
+    expect(report.total_sheets == 2500, "report sheet total");
+}
+
 }
 
 int main() {
     test_small_job();
     test_bad_job_and_exact_budget();
     // Call your regression tests here and use expect() for their assertions.
+    test_max_everything();
     if (failures != 0) {
         std::cerr << failures << " check(s) failed\n";
         return 1;
