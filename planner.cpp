@@ -31,7 +31,7 @@ void consider_job(const Job& job, Plan& plan, Diagnostics diagnostics) {
     if (sheets > plan.remaining_sheets) {
         plan.deferred.push_back(job.id);
         log_event(diagnostics, "INFO", "job_deferred", job.id, "reason=budget");
-        log_event(diagnostics, "DEBUG", "job_deferred", job.id, " remaining_sheets=" + std::to_string(plan.remaining_sheets) + " required_sheets=" + std::to_string(sheets));
+        log_event(diagnostics, "DEBUG", "budget_details", job.id, " remaining_sheets=" + std::to_string(plan.remaining_sheets) + " required_sheets=" + std::to_string(sheets));
         return;
     }
 
