@@ -44,15 +44,18 @@ return total_pages * job.copies;
 
 ## Цільовий лог
 
-- Один запис і гіпотеза, яку він перевіряє
-- Назви тестів для `debug`, `info` і `off`
+- Один запис і гіпотеза, яку він перевіряє: До виправлення 4 помилки: DEBUG event=schedule_details job_id=24 required_sheets=25 remaining_sheets=150 job_pages=5 job_copies=10 duplex=true priority=normal. Після виправлення 4 помилки: DEBUG event=schedule_details job_id=24 required_sheets=30 remaining_sheets=150 job_pages=5 job_copies=10 duplex=true priority=normal. Це доводить, що проблема була ще до планування запиту.
+- Назви тестів для `debug`, `info` і `off`: тести для усіх трьох типів логування знаходяться у функції logging_tests у tests.cpp. У виводі вони відокремлені типов LogLevel на початку ("logging tests: LogLevel::<тип логування>").
 
 ## Перевірка UBSan
 
 - Команда запуску: clang++ -std=c++17 -g -O1 -fsanitize=undefined -fno-sanitize-recover=undefined main.cpp job.cpp planner.cpp report.cpp diagnostics.cpp -o print_queue_ubsan && ./print_queue_ubsan bulk
 - Повідомлення або місце зупинки в налагоджувачі, рядок і значення до виправлення: report.cpp:23:46: runtime error: signed integer overflow: 3200 * 1000000 cannot be represented in type 'int'
-- Результат повторного запуску після виправлення: Job 301 | sheets=3200 | cost_micros=3200000000
+- Результат повторного запуску після виправлення: Job 301 | sheets=3200 | cost_micros=3200000000 (exit code = 0).
 
 ## Фінальна перевірка
 
 - Команда, результат повного запуску тестів і код завершення
+clang++ -std=c++17 -g -O0 -Wall -Wextra -pedantic tests.cpp job.cpp planner.cpp report.cpp diagnostics.cpp -o tests && ./tests
+All checks passed
+Код завершення - 0.

@@ -28,10 +28,12 @@ void prioritize(std::vector<Job>& jobs) {
 
 void consider_job(const Job& job, Plan& plan, Diagnostics diagnostics) {
     const int sheets = required_sheets(job);
+    log_event(diagnostics, "DEBUG", "schedule_details", job.id, 
+              "required_sheets=" + std::to_string(sheets) + " remaining_sheets=" + std::to_string(plan.remaining_sheets) + " job_pages=" + std::to_string(job.pages) + " job_copies=" + std::to_string(job.copies) +
+              " duplex=" + ((job.duplex) ? "true" : "false") + " priority=" + ((job.priority == Priority::normal) ? "normal" : "urgent"));
     if (sheets > plan.remaining_sheets) {
         plan.deferred.push_back(job.id);
         log_event(diagnostics, "INFO", "job_deferred", job.id, "reason=budget");
-        log_event(diagnostics, "DEBUG", "budget_details", job.id, " remaining_sheets=" + std::to_string(plan.remaining_sheets) + " required_sheets=" + std::to_string(sheets));
         return;
     }
 
@@ -39,8 +41,6 @@ void consider_job(const Job& job, Plan& plan, Diagnostics diagnostics) {
     plan.scheduled.push_back({job.id, sheets});
     log_event(diagnostics, "INFO", "job_scheduled", job.id,
               "sheets=" + std::to_string(sheets));
-    log_event(diagnostics, "DEBUG", "scheduled_job_info", job.id,
-              "sheets=" + std::to_string(sheets) + " remaining_sheets=" + std::to_string(plan.remaining_sheets) + " job_pages=" + std::to_string(job.pages) + " job_copies=" + std::to_string(job.copies) + " duplex=" + ((job.duplex) ? "true" : "false") + " priority=" + ((job.priority == Priority::normal) ? "normal" : "urgent"));
 }
 
 }

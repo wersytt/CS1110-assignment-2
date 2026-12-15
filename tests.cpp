@@ -22,6 +22,17 @@ bool contains(const std::vector<int>& ids, int id) {
     return std::find(ids.begin(), ids.end(), id) != ids.end();
 }
 
+bool same_plan(const Plan& a, const Plan& b) {
+    bool same_items = true;
+    if (a.scheduled.size() == b.scheduled.size()) {
+        for (int i = 0; i < static_cast<int>(a.scheduled.size()); i++) {
+            same_items = same_items && (a.scheduled[i].id == b.scheduled[i].id) && (a.scheduled[i].sheets == b.scheduled[i].sheets);
+        }
+        return same_items && (a.deferred == b.deferred) && (a.invalid == b.invalid) && (a.remaining_sheets == b.remaining_sheets);
+    }
+    return false;
+}
+
 void test_small_job() {
     const std::vector<Job> jobs{{1, 4, 2, true, Priority::normal}};
     const auto plan = make_plan(jobs, 10);
@@ -107,7 +118,7 @@ void duplex_round_up_test() {
         {25, 8, 10, true, Priority::normal},
     };
     std::ostringstream log;
-    const auto plan = make_plan(jobs, 150, {LogLevel::info, &log});
+    const auto plan = make_plan(jobs, 150, {LogLevel::debug, &log});
     expect(plan.scheduled.size() == 2, "duplex round-up test: both jobs should be scheduled");
     expect(plan.scheduled[0].sheets == 30, "duplex round-up test: odd pages count should be rounded up with duplex on true (5 / 2 = 3, 3 * 10 = 30)");
     expect(plan.scheduled[1].sheets == 40, "duplex round-up test: even pages should return normal values (8 / 2 = 4, 4 * 10 = 40. if this test is broken, the round-up is wrong)");
@@ -125,6 +136,48 @@ void deferred_cases_flow_test() {
     expect(plan.scheduled.at(1).id == 28, "deferred cases flow test: the cases after the deferred one should be scheduled if they fit");
 }
 
+void logging_tests() {
+    const std::vector<Job> jobs{
+        {29, 101, 500, false, Priority::normal},
+        {30, 1, 5, true, Priority::urgent},
+    };
+    std::ostringstream log1;
+    std::ostringstream log2;
+    std::ostringstream log3;
+    const auto plan1 = make_plan(jobs, 2500, {LogLevel::off, &log1});
+    const auto plan2 = make_plan(jobs, 2500, {LogLevel::info, &log2});
+    const auto plan3 = make_plan(jobs, 2500, {LogLevel::debug, &log3});
+    
+    expect(log1.str().empty(), "logging tests: LogLevel::off shouldn't produce logs");
+    expect(log2.str().find("WARN") != std::string::npos, "logging tests: LogLevel::info should produce warnings");
+    expect(log2.str().find("INFO") != std::string::npos, "logging tests: LogLevel::info should produce info");
+    expect(log2.str().find("DEBUG") == std::string::npos, "logging tests: LogLevel::info shouldn't produce debug");
+    expect(log2.str().find("WARN event=invalid_job") != std::string::npos, "logging tests: LogLevel::info should put error event in the warnings");
+    expect(log2.str().find("WARN event=invalid_job job_id=29") != std::string::npos, "logging tests: LogLevel::info should put job id in the warnings");
+    expect(log2.str().find("WARN event=invalid_job job_id=29 reason=limits") != std::string::npos, "logging tests: LogLevel::info should put reason in the warnings");
+    expect(log2.str().find("INFO event=job_scheduled") != std::string::npos, "logging tests: LogLevel::info should put success event in the output");
+    expect(log2.str().find("INFO event=job_scheduled job_id=30") != std::string::npos, "logging tests: LogLevel::info should put id in the output");
+    expect(log2.str().find("INFO event=job_scheduled job_id=30 sheets=5") != std::string::npos, "logging tests: LogLevel::info should put sheets amount in the output");
+    expect(log3.str().find("DEBUG") != std::string::npos, "logging tests: LogLevel::debug should produce debug");
+    expect(log3.str().find("INFO") != std::string::npos, "logging tests: LogLevel::debug should produce info");
+    expect(log3.str().find("WARN") != std::string::npos, "logging tests: LogLevel::debug should produce warnings");
+    expect(log3.str().find("WARN event=invalid_job") != std::string::npos, "logging tests: LogLevel::debug should put error event in the warnings");
+    expect(log3.str().find("WARN event=invalid_job job_id=29") != std::string::npos, "logging tests: LogLevel::debug should put job id in the warnings");
+    expect(log3.str().find("WARN event=invalid_job job_id=29 reason=limits") != std::string::npos, "logging tests: LogLevel::debug should put reason in the warnings");
+    expect(log3.str().find("INFO event=job_scheduled") != std::string::npos, "logging tests: LogLevel::debug info should put success event in the output");
+    expect(log3.str().find("INFO event=job_scheduled job_id=30") != std::string::npos, "logging tests: LogLevel::debug info should put id in the output");
+    expect(log3.str().find("INFO event=job_scheduled job_id=30 sheets=5") != std::string::npos, "logging tests: LogLevel::debug info should put sheets amount in the output");    
+    expect(log3.str().find("DEBUG event=schedule_details") != std::string::npos, "logging tests: LogLevel::debug debug should have event in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30") != std::string::npos, "logging tests: LogLevel::debug debug should have job id in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30 required_sheets=5") != std::string::npos, "logging tests: LogLevel::debug debug should have required sheets in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30 required_sheets=5 remaining_sheets=2500") != std::string::npos, "logging tests: LogLevel::debug debug should have remaining sheets in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30 required_sheets=5 remaining_sheets=2500 job_pages=1") != std::string::npos, "logging tests: LogLevel::debug debug should have job pages in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30 required_sheets=5 remaining_sheets=2500 job_pages=1 job_copies=5") != std::string::npos, "logging tests: LogLevel::debug debug should have job copies in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30 required_sheets=5 remaining_sheets=2500 job_pages=1 job_copies=5 duplex=true") != std::string::npos, "logging tests: LogLevel::debug debug should have duplex bool in it");
+    expect(log3.str().find("DEBUG event=schedule_details job_id=30 required_sheets=5 remaining_sheets=2500 job_pages=1 job_copies=5 duplex=true priority=urgent") != std::string::npos, "logging tests: LogLevel::debug debug should have priority in it");
+    expect(same_plan(plan1, plan2) && same_plan(plan2, plan3), "logging tests: any logging type shouldn't impact the planning flow");
+}
+
 }    
 
 int main() {
@@ -137,6 +190,7 @@ int main() {
     priority_resolution_test();
     duplex_round_up_test();
     deferred_cases_flow_test();
+    logging_tests();
     if (failures != 0) {
         std::cerr << failures << " check(s) failed\n";
         return 1;
