@@ -101,7 +101,31 @@ void priority_resolution_test() {
     expect(!contains(plan.deferred, 23), "priority resolution test: urgent priority should go first");
 }
 
+void duplex_round_up_test() {
+    const std::vector<Job> jobs{
+        {24, 5, 10, true, Priority::normal},
+        {25, 8, 10, true, Priority::normal},
+    };
+    std::ostringstream log;
+    const auto plan = make_plan(jobs, 150, {LogLevel::info, &log});
+    expect(plan.scheduled.size() == 2, "duplex round-up test: both jobs should be scheduled");
+    expect(plan.scheduled[0].sheets == 30, "duplex round-up test: odd pages count should be rounded up with duplex on true (5 / 2 = 3, 3 * 10 = 30)");
+    expect(plan.scheduled[1].sheets == 40, "duplex round-up test: even pages should return normal values (8 / 2 = 4, 4 * 10 = 40. if this test is broken, the round-up is wrong)");
 }
+
+void deferred_cases_flow_test() {
+    const std::vector<Job> jobs{
+        {26, 1, 5, true, Priority::normal},
+        {27, 100, 50, true, Priority::normal},
+        {28, 5, 5, true, Priority::normal},
+    };
+    std::ostringstream log;
+    const auto plan = make_plan(jobs, 100, {LogLevel::info, &log});
+    expect(contains(plan.deferred, 27), "deferred cases flow test: out-of-budget job should be deferred");
+    expect(plan.scheduled.at(1).id == 28, "deferred cases flow test: the cases after the deferred one should be scheduled if they fit");
+}
+
+}    
 
 int main() {
     test_small_job();
@@ -111,6 +135,8 @@ int main() {
     test_max_everything();
     job_validation_tests();
     priority_resolution_test();
+    duplex_round_up_test();
+    deferred_cases_flow_test();
     if (failures != 0) {
         std::cerr << failures << " check(s) failed\n";
         return 1;
