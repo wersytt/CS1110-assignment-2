@@ -90,6 +90,17 @@ void int_overflow_report_test() {
     expect(report.total_sheets == 2500, "int overflow report test: report sheet total should be 2500");
 }
 
+void priority_resolution_test() {
+    const std::vector<Job> jobs{
+        {22, 100, 50, true, Priority::normal},
+        {23, 100, 50, true, Priority::urgent},
+    };
+    std::ostringstream log;
+    const auto plan = make_plan(jobs, 2500, {LogLevel::info, &log});
+    expect(contains(plan.deferred, 22), "priority resolution test: normal priority should go after the urgent");
+    expect(!contains(plan.deferred, 23), "priority resolution test: urgent priority should go first");
+}
+
 }
 
 int main() {
@@ -99,6 +110,7 @@ int main() {
     int_overflow_report_test();
     test_max_everything();
     job_validation_tests();
+    priority_resolution_test();
     if (failures != 0) {
         std::cerr << failures << " check(s) failed\n";
         return 1;
