@@ -52,11 +52,11 @@ void test_max_everything() {
     };
     std::ostringstream log;
     const auto plan = make_plan(jobs, 2500, {LogLevel::info, &log});
-    expect(plan.scheduled.size() == 1, "exact budget fits");
-    expect(plan.remaining_sheets == 0, "no sheets left");
+    expect(plan.scheduled.size() == 1, "test max everything: exact budget should fit");
+    expect(plan.remaining_sheets == 0, "test max everything: must be no sheets left");
     const auto report = summarize(plan, 1'000'000);
-    expect(report.total_cost_micros == 2'500'000'000, "report cost total");
-    expect(report.total_sheets == 2500, "report sheet total");
+    expect(report.total_cost_micros == 2'500'000'000, "test max everything: report cost total should be 2'500'000'000");
+    expect(report.total_sheets == 2500, "test max everything: report sheet total should be 2500");
 }
 
 void job_validation_tests() {
@@ -83,6 +83,12 @@ void job_validation_tests() {
     expect(!contains(plan.invalid, 19), "job validation tests: job with exactly 50 copies should be fine");
 }
 
+void int_overflow_report_test() {
+    Plan my_plan = {{{13, 2500}}, {}, {}, 2500};
+    const auto report = summarize(my_plan, 1'000'000);
+    expect(report.total_cost_micros == 2'500'000'000, "int overflow report test: report cost total should be 2'500'000'000");
+    expect(report.total_sheets == 2500, "int overflow report test: report sheet total should be 2500");
+}
 
 }
 
@@ -90,6 +96,7 @@ int main() {
     test_small_job();
     test_bad_job_and_exact_budget();
     // Call your regression tests here and use expect() for their assertions.
+    int_overflow_report_test();
     test_max_everything();
     job_validation_tests();
     if (failures != 0) {
